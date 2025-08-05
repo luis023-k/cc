@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Ciclo del Agua</title>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: linear-gradient(to top, #87ceeb, #c4e0e5);
+      font-family: Arial, sans-serif;
+      overflow: hidden;
+    }
+
+    #controls {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      width: 90vw;
+      max-width: 320px;
+      background: rgba(255,255,255,0.95);
+      padding: 12px;
+      border-radius: 12px;
+      z-index: 10;
+      font-size: 14px;
+    }
+
+    label {
+      display: block;
+      margin: 10px 0 5px;
+    }
+
+    input[type="range"],
+    input[type="number"] {
+      width: 100%;
+    }
+
+    #toggleControls {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      z-index: 11;
+      padding: 8px;
+      font-size: 14px;
+    }
+
+    #lake {
+      position: absolute;
+      bottom: 80px;
+      left: 0;
+      width: 100%;
+      height: 60px;
+      background: #00dfff;
+      z-index: 0;
+      transition: height 0.4s linear;
+    }
+
+    #ground {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      width: 100%;
+      height: 80px;
+      background: #8B7E66;
+      z-index: 1;
+    }
+
+    #shore {
+      position: absolute;
+      bottom: 80px;
+      left: 0;
+      width: 100px;
+      height: 160px;
+      background: #6B5E3C;
+      z-index: 2;
+      border-top-right-radius: 60px;
+    }
+
+    #sun {
+      position: absolute;
+      top: 5vh;
+      right: 5vw;
+      width: 80px;
+      height: 80px;
+      background: radial-gradient(circle, yellow, orange);
+      border-radius: 50%;
+      z-index: 2;
+      transition: opacity 0.5s;
+    }
+
+    .cloud {
+      position: absolute;
+      top: 60px;
+      width: 160px;
+      height: 80px;
+      background: #ccc;
+      border-radius: 50%;
+      box-shadow: -40px 0 #ccc, 40px 0 #ccc, -20px -20px #ccc, 20px -20px #ccc;
+      z-index: 3;
+      transition: all 0.5s ease;
+    }
+
+    #cloud1 { left: 25%; }
+    #cloud2 { left: 50%; transform: translateX(-50%); }
+    #cloud3 { left: 70%; }
+
+    .storm {
+      background: #555 !important;
+      box-shadow: -40px 0 #555, 40px 0 #555, -20px -20px #555, 20px -20px #555 !important;
+    }
+
+    .vapor {
+  position: absolute;
+  bottom: 140px;
+  width: 20px;
+  height: 80px;
+  background: radial-gradient(circle, #7c7979, transparent);
+  opacity: 0;
+  z-index: 4;
+  animation: vaporRise 2s linear infinite;
+}
+
+@keyframes vaporRise {
+  0% {
+    transform: translateY(0);
+    opacity: 0.4;
+  }
+  100% {
+    transform: translateY(-40px);
+    opacity: 0;
+  }
+}
+      100% { transform: translateX(-50%) translateY(-30px); opacity: 0; }
+    }
+
+    /* Gotas de lluvia */
+    #rainDrops {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 5;
+      overflow: visible;
+    }
+
+    .drop {
+      position: absolute;
+      bottom: 100%;
+      width: 2px;
+      height: 15px;
+      background: rgba(255, 255, 255, 0.7);
+      border-radius: 50%;
+      animation-name: fall;
+      animation-timing-function: linear;
+      animation-iteration-count: infinite;
+    }
+
+    @keyframes fall {
+      0% {
+        transform: translateY(0);
+        opacity: 1;
+      }
+      100% {
+        transform: translateY(100vh);
+        opacity: 0;
+      }
+    }
+  </style>
+</head>
+<body>
+
+<div id="controls">
+  <label>Lluvia</label>
+  <input type="range" id="rainRange" min="0" max="100" value="0" />
+
+  <label>Evaporación</label>
+  <input type="range" id="evapRange" min="0" max="100" value="0" />
+
+  <hr>
+
+  <label>Duración del Ciclo (segundos)</label>
+  <input type="number" id="cycleDuration" min="2" value="5" />
+
+  <label>Frecuencia de Cambio</label>
+  <input type="number" id="cycleFreq" min="1" value="1" />
+
+  <button id="startCycle">Iniciar ciclo automático</button>
+  <button id="stopCycle" style="margin-left:8px;">Detener ciclo automático</button>
+</div>
+<button id="toggleControls">Ocultar</button>
+
+<div id="sun"></div>
+<div class="cloud" id="cloud1"></div>
+<div class="cloud" id="cloud2"></div>
+<div class="cloud" id="cloud3"></div>
+<!-- Partículas de vapor distribuidas -->
+<div class="vapor" style="left: 20%;"></div>
+<div class="vapor" style="left: 35%;"></div>
+<div class="vapor" style="left: 50%;"></div>
+<div class="vapor" style="left: 65%;"></div>
+<div class="vapor" style="left: 80%;"></div>
+<div id="lake"></div>
+<div id="shore"></div>
+<div id="ground"></div>
+
+<!-- Contenedor gotas lluvia -->
+<div id="rainDrops"></div>
+
+<!-- Audio lluvia -->
+<audio id="rainAudio" loop src="lluvia.mp3" preload="auto"></audio>
+
+<script>
+const lake = document.getElementById("lake");
+const clouds = [document.getElementById("cloud1"), document.getElementById("cloud2"), document.getElementById("cloud3")];
+const sun = document.getElementById("sun");
+const vapors = document.querySelectorAll(".vapor");
+
+const rainRange = document.getElementById("rainRange");
+const evapRange = document.getElementById("evapRange");
+
+const toggleBtn = document.getElementById("toggleControls");
+const controls = document.getElementById("controls");
+
+const cycleBtn = document.getElementById("startCycle");
+const stopCycleBtn = document.getElementById("stopCycle");
+const cycleDurationInput = document.getElementById("cycleDuration");
+const cycleFreqInput = document.getElementById("cycleFreq");
+
+const rainDropsContainer = document.getElementById("rainDrops");
+const rainAudio = document.getElementById("rainAudio");
+
+let lakeHeight = 60;
+let cycleInterval;
+
+toggleBtn.addEventListener("click", () => {
+  controls.style.display = controls.style.display === "none" ? "block" : "none";
+  toggleBtn.textContent = controls.style.display === "none" ? "Mostrar" : "Ocultar";
+});
+
+function updateLake(changeRate) {
+  lakeHeight += changeRate;
+  lakeHeight = Math.max(20, Math.min(160, lakeHeight));
+  lake.style.height = lakeHeight + "px";
+}
+
+function createRainDrop() {
+  const drop = document.createElement("div");
+  drop.classList.add("drop");
+  drop.style.left = Math.random() * 100 + "vw";
+  drop.style.animationDuration = (Math.random() * 0.5 + 0.7) + "s";
+  rainDropsContainer.appendChild(drop);
+
+  drop.addEventListener("animationend", () => {
+    drop.remove();
+  });
+}
+
+function animateCycle() {
+  const rainVal = parseInt(rainRange.value);
+  const evapVal = parseInt(evapRange.value);
+
+  if (rainVal > 0) {
+    evapRange.value = 0;
+    vapors.forEach(v => v.style.opacity = "0");
+    sun.style.opacity = "0.4";
+    clouds.forEach(cloud => cloud.classList.add("storm"));
+
+    clouds.forEach(cloud => cloud.style.opacity = rainVal > 70 ? "1" : "0.8");
+
+    const rate = rainVal / 50;
+    updateLake(rate);
+
+    const dropsCount = Math.min(Math.floor(rainVal / 5), 20);
+    for (let i = 0; i < dropsCount; i++) {
+      createRainDrop();
+    }
+
+    if (rainAudio.paused) {
+      rainAudio.play().catch(() => {});
+    }
+  } else if (evapVal > 0) {
+    rainRange.value = 0;
+    vapors.forEach(v => v.style.opacity = "1");
+    sun.style.opacity = "1";
+    clouds.forEach(cloud => {
+      cloud.classList.remove("storm");
+      cloud.style.opacity = "0.3";
+    });
+
+    const rate = -(evapVal / 60);
+    updateLake(rate);
+
+    rainDropsContainer.innerHTML = "";
+    if (!rainAudio.paused) {
+      rainAudio.pause();
+      rainAudio.currentTime = 0;
+    }
+  } else {
+    vapors.forEach(v => v.style.opacity = "0");
+    clouds.forEach(cloud => cloud.classList.remove("storm"));
+    sun.style.opacity = "1";
+
+    rainDropsContainer.innerHTML = "";
+    if (!rainAudio.paused) {
+      rainAudio.pause();
+      rainAudio.currentTime = 0;
+    }
+  }
+}
+
+setInterval(animateCycle, 200);
+
+cycleBtn.addEventListener("click", () => {
+  clearInterval(cycleInterval);
+  const duration = parseInt(cycleDurationInput.value) * 1000;
+  const freq = parseInt(cycleFreqInput.value);
+  let phase = 0;
+
+  cycleInterval = setInterval(() => {
+    if (phase % (freq * 2) < freq) {
+      rainRange.value = 100;
+      evapRange.value = 0;
+    } else {
+      rainRange.value = 0;
+      evapRange.value = 100;
+    }
+    phase++;
+  }, duration);
+});
+
+stopCycleBtn.addEventListener("click", () => {
+  clearInterval(cycleInterval);
+  cycleInterval = null;
+});
+</script>
+
+</body>
+</html>
+
